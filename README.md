@@ -1,0 +1,1 @@
+Model LLM đang dùng là sorc/qwen3.5-claude-4.6-opus:4b

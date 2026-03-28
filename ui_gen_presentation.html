@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MD → Presentation Generator</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: #0f1117;
+      color: #e2e8f0;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 40px 20px;
+    }
+
+    h1 {
+      font-size: 1.8rem;
+      font-weight: 700;
+      margin-bottom: 8px;
+      background: linear-gradient(135deg, #667eea, #764ba2);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .subtitle { color: #94a3b8; font-size: 0.9rem; margin-bottom: 36px; }
+
+    /* ── Upload zone ── */
+    .upload-zone {
+      width: 100%;
+      max-width: 600px;
+      border: 2px dashed #334155;
+      border-radius: 16px;
+      padding: 48px 24px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color .2s, background .2s;
+      background: #1e2433;
+    }
+    .upload-zone:hover, .upload-zone.drag-over {
+      border-color: #667eea;
+      background: #1e2433cc;
+    }
+    .upload-zone svg { width: 48px; height: 48px; color: #667eea; margin-bottom: 12px; }
+    .upload-zone p { color: #94a3b8; font-size: 0.95rem; }
+    .upload-zone span { color: #667eea; font-weight: 600; }
+    #fileInput { display: none; }
+    #fileName {
+      margin-top: 10px;
+      font-size: 0.85rem;
+      color: #64748b;
+      min-height: 20px;
+    }
+
+    /* ── Button ── */
+    .btn {
+      margin-top: 24px;
+      padding: 12px 36px;
+      border-radius: 10px;
+      border: none;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity .2s, transform .1s;
+    }
+    .btn:active { transform: scale(.97); }
+    .btn:disabled { opacity: .45; cursor: not-allowed; }
+    .btn-primary { background: linear-gradient(135deg, #667eea, #764ba2); color: #fff; }
+    .btn-download { background: #22c55e; color: #fff; display: none; margin-left: 12px; }
+
+    .btn-row { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; }
+
+    /* ── Status ── */
+    #status {
+      margin-top: 20px;
+      font-size: 0.9rem;
+      color: #94a3b8;
+      min-height: 24px;
+      text-align: center;
+    }
+    #status.error { color: #f87171; }
+    #status.success { color: #4ade80; }
+
+    /* ── Progress bar ── */
+    .progress-wrap {
+      width: 100%;
+      max-width: 600px;
+      height: 4px;
+      background: #1e2433;
+      border-radius: 4px;
+      margin-top: 12px;
+      overflow: hidden;
+      display: none;
+    }
+    .progress-bar {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #667eea, #764ba2);
+      border-radius: 4px;
+      transition: width .3s;
+    }
+
+    /* ── Slide preview ── */
+    #previewSection { width: 100%; max-width: 1100px; margin-top: 48px; display: none; }
+
+    .preview-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 20px;
+    }
+    .preview-header h2 { font-size: 1.1rem; color: #cbd5e1; }
+    .slide-count { font-size: 0.85rem; color: #64748b; }
+
+    /* Slideshow viewer */
+    .slideshow {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16/9;
+      background: #1e2433;
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 8px 32px #0008;
+    }
+    .slideshow img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: none;
+    }
+    .slideshow img.active { display: block; }
+
+    .nav-btn {
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      background: #0008;
+      border: none;
+      color: #fff;
+      font-size: 1.6rem;
+      padding: 10px 16px;
+      cursor: pointer;
+      border-radius: 8px;
+      transition: background .2s;
+      z-index: 10;
+    }
+    .nav-btn:hover { background: #667eea99; }
+    #prevBtn { left: 12px; }
+    #nextBtn { right: 12px; }
+
+    .slide-indicator {
+      text-align: center;
+      margin-top: 12px;
+      font-size: 0.85rem;
+      color: #64748b;
+    }
+
+    /* Thumbnail strip */
+    .thumb-strip {
+      display: flex;
+      gap: 8px;
+      margin-top: 16px;
+      overflow-x: auto;
+      padding-bottom: 8px;
+      scrollbar-width: thin;
+      scrollbar-color: #334155 transparent;
+    }
+    .thumb {
+      flex-shrink: 0;
+      width: 120px;
+      aspect-ratio: 16/9;
+      border-radius: 6px;
+      overflow: hidden;
+      cursor: pointer;
+      border: 2px solid transparent;
+      transition: border-color .2s;
+    }
+    .thumb img { width: 100%; height: 100%; object-fit: cover; }
+    .thumb.active { border-color: #667eea; }
+  </style>
+</head>
+<body>
+
+  <h1>✨ Presentation Generator</h1>
+  <p class="subtitle">Upload file Markdown → AI tạo bài thuyết trình PowerPoint</p>
+
+  <!-- Upload -->
+  <div class="upload-zone" id="dropZone">
+    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+        d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5"/>
+    </svg>
+    <p>Kéo thả file <span>.md</span> vào đây hoặc <span>click để chọn</span></p>
+    <div id="fileName">Chưa chọn file</div>
+    <input type="file" id="fileInput" accept=".md" />
+  </div>
+
+  <div class="btn-row">
+    <button class="btn btn-primary" id="generateBtn" disabled>🚀 Tạo Presentation</button>
+    <button class="btn btn-download" id="downloadBtn">⬇️ Tải về PPTX</button>
+  </div>
+
+  <div class="progress-wrap" id="progressWrap">
+    <div class="progress-bar" id="progressBar"></div>
+  </div>
+  <div id="status"></div>
+
+  <!-- Preview -->
+  <div id="previewSection">
+    <div class="preview-header">
+      <h2>📊 Preview Slides</h2>
+      <span class="slide-count" id="slideCount"></span>
+    </div>
+
+    <div class="slideshow" id="slideshow">
+      <button class="nav-btn" id="prevBtn">&#8249;</button>
+      <button class="nav-btn" id="nextBtn">&#8250;</button>
+    </div>
+    <div class="slide-indicator" id="slideIndicator"></div>
+
+    <div class="thumb-strip" id="thumbStrip"></div>
+  </div>
+
+<script>
+  const API_BASE = "http://localhost:8001";
+
+  const dropZone    = document.getElementById("dropZone");
+  const fileInput   = document.getElementById("fileInput");
+  const fileNameEl  = document.getElementById("fileName");
+  const generateBtn = document.getElementById("generateBtn");
+  const downloadBtn = document.getElementById("downloadBtn");
+  const statusEl    = document.getElementById("status");
+  const progressWrap= document.getElementById("progressWrap");
+  const progressBar = document.getElementById("progressBar");
+  const previewSec  = document.getElementById("previewSection");
+  const slideshow   = document.getElementById("slideshow");
+  const thumbStrip  = document.getElementById("thumbStrip");
+  const slideCount  = document.getElementById("slideCount");
+  const slideIndicator = document.getElementById("slideIndicator");
+  const prevBtn     = document.getElementById("prevBtn");
+  const nextBtn     = document.getElementById("nextBtn");
+
+  let selectedFile  = null;
+  let pptxBlob      = null;
+  let currentSlide  = 0;
+  let totalSlides   = 0;
+
+  // ── File selection ──────────────────────────────────
+  dropZone.addEventListener("click", () => fileInput.click());
+  fileInput.addEventListener("change", e => setFile(e.target.files[0]));
+
+  dropZone.addEventListener("dragover", e => { e.preventDefault(); dropZone.classList.add("drag-over"); });
+  dropZone.addEventListener("dragleave", () => dropZone.classList.remove("drag-over"));
+  dropZone.addEventListener("drop", e => {
+    e.preventDefault();
+    dropZone.classList.remove("drag-over");
+    setFile(e.dataTransfer.files[0]);
+  });
+
+  function setFile(f) {
+    if (!f || !f.name.endsWith(".md")) {
+      setStatus("Vui lòng chọn file .md", "error");
+      return;
+    }
+    selectedFile = f;
+    fileNameEl.textContent = f.name;
+    generateBtn.disabled = false;
+    downloadBtn.style.display = "none";
+    pptxBlob = null;
+    previewSec.style.display = "none";
+    setStatus("");
+  }
+
+  // ── Generate ────────────────────────────────────────
+  generateBtn.addEventListener("click", async () => {
+    if (!selectedFile) return;
+
+    generateBtn.disabled = true;
+    downloadBtn.style.display = "none";
+    previewSec.style.display = "none";
+    setStatus("⏳ Đang phân tích tài liệu và tạo slide...");
+    startProgress();
+
+    const fd = new FormData();
+    fd.append("file", selectedFile);
+
+    try {
+      // Gọi song song: generate (lấy pptx) + preview (lấy ảnh)
+      const [genRes, previewRes] = await Promise.all([
+        fetch(`${API_BASE}/generate`, { method: "POST", body: fd }),
+        fetch(`${API_BASE}/preview`,  { method: "POST", body: buildFormData() }),
+      ]);
+
+      if (!genRes.ok) {
+        const err = await genRes.json().catch(() => ({}));
+        throw new Error(err.detail || `Lỗi generate: ${genRes.status}`);
+      }
+      if (!previewRes.ok) {
+        const err = await previewRes.json().catch(() => ({}));
+        throw new Error(err.detail || `Lỗi preview: ${previewRes.status}`);
+      }
+
+      pptxBlob = await genRes.blob();
+      const previewData = await previewRes.json();
+
+      stopProgress(100);
+      setStatus(`✅ Hoàn thành! ${previewData.total_slides} slides`, "success");
+
+      renderPreview(previewData);
+      downloadBtn.style.display = "inline-block";
+
+    } catch (e) {
+      stopProgress(0);
+      setStatus("❌ " + e.message, "error");
+    } finally {
+      generateBtn.disabled = false;
+    }
+  });
+
+  function buildFormData() {
+    const fd = new FormData();
+    fd.append("file", selectedFile);
+    return fd;
+  }
+
+  // ── Download ────────────────────────────────────────
+  downloadBtn.addEventListener("click", () => {
+    if (!pptxBlob) return;
+    const url = URL.createObjectURL(pptxBlob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = selectedFile.name.replace(".md", ".pptx");
+    a.click();
+    URL.revokeObjectURL(url);
+  });
+
+  // ── Preview render ──────────────────────────────────
+  function renderPreview(data) {
+    // Clear cũ
+    slideshow.querySelectorAll("img").forEach(el => el.remove());
+    thumbStrip.innerHTML = "";
+    currentSlide = 0;
+    totalSlides = data.slides.length;
+
+    data.slides.forEach((b64, i) => {
+      // Main slide img
+      const img = document.createElement("img");
+      img.src = `data:image/png;base64,${b64}`;
+      img.alt = `Slide ${i + 1}`;
+      if (i === 0) img.classList.add("active");
+      slideshow.appendChild(img);
+
+      // Thumbnail
+      const thumb = document.createElement("div");
+      thumb.className = "thumb" + (i === 0 ? " active" : "");
+      thumb.innerHTML = `<img src="data:image/png;base64,${b64}" alt="Slide ${i+1}" />`;
+      thumb.addEventListener("click", () => goTo(i));
+      thumbStrip.appendChild(thumb);
+    });
+
+    slideCount.textContent = `${totalSlides} slides`;
+    updateIndicator();
+    previewSec.style.display = "block";
+    previewSec.scrollIntoView({ behavior: "smooth" });
+  }
+
+  function goTo(idx) {
+    const imgs   = slideshow.querySelectorAll("img");
+    const thumbs = thumbStrip.querySelectorAll(".thumb");
+    imgs[currentSlide].classList.remove("active");
+    thumbs[currentSlide].classList.remove("active");
+    currentSlide = (idx + totalSlides) % totalSlides;
+    imgs[currentSlide].classList.add("active");
+    thumbs[currentSlide].classList.add("active");
+    thumbs[currentSlide].scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" });
+    updateIndicator();
+  }
+
+  prevBtn.addEventListener("click", () => goTo(currentSlide - 1));
+  nextBtn.addEventListener("click", () => goTo(currentSlide + 1));
+
+  document.addEventListener("keydown", e => {
+    if (previewSec.style.display === "none") return;
+    if (e.key === "ArrowRight") goTo(currentSlide + 1);
+    if (e.key === "ArrowLeft")  goTo(currentSlide - 1);
+  });
+
+  function updateIndicator() {
+    slideIndicator.textContent = `${currentSlide + 1} / ${totalSlides}`;
+  }
+
+  // ── Progress bar ────────────────────────────────────
+  let _progTimer = null;
+  function startProgress() {
+    progressWrap.style.display = "block";
+    progressBar.style.width = "0%";
+    let w = 0;
+    _progTimer = setInterval(() => {
+      w = Math.min(w + Math.random() * 4, 88);
+      progressBar.style.width = w + "%";
+    }, 400);
+  }
+  function stopProgress(final) {
+    clearInterval(_progTimer);
+    progressBar.style.width = final + "%";
+    if (final === 0) setTimeout(() => { progressWrap.style.display = "none"; }, 600);
+  }
+
+  // ── Status helper ───────────────────────────────────
+  function setStatus(msg, type = "") {
+    statusEl.textContent = msg;
+    statusEl.className = type;
+  }
+</script>
+</body>
+</html>
